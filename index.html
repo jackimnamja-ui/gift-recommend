@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>마음카드 — 관계별 선물 추천</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Pretendard:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  @font-face {
+    font-family: 'Pretendard';
+    src: local('Pretendard');
+  }
+  :root{
+    --bg: #f6f6f4;
+    --glass: rgba(255,255,255,0.55);
+    --glass-strong: rgba(255,255,255,0.75);
+    --glass-border: rgba(255,255,255,0.9);
+    --ink: #26242b;
+    --ink-soft: #6e6b76;
+    --coral: #ff8a65;
+    --lavender: #8b8fe8;
+    --mint: #4fc7b8;
+    --gold: #e8b84b;
+    --shadow: 0 8px 32px rgba(80,70,100,0.10);
+    --radius: 22px;
+  }
+  html[data-theme="dark"]{
+    --bg: #17161c;
+    --glass: rgba(255,255,255,0.06);
+    --glass-strong: rgba(255,255,255,0.10);
+    --glass-border: rgba(255,255,255,0.14);
+    --ink: #f1efee;
+    --ink-soft: #a9a5b3;
+    --coral: #ff9d7a;
+    --lavender: #a5a9f5;
+    --mint: #6ad9ca;
+    --gold: #f0c869;
+    --shadow: 0 8px 32px rgba(0,0,0,0.35);
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%;}
+  body{
+    font-family: 'Pretendard', -apple-system, sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+    min-height:100vh;
+    overflow-x:hidden;
+    transition: background .35s ease, color .35s ease;
+  }
+  /* ambient gradient blobs behind glass */
+  .blob{
+    position:fixed;
+    border-radius:50%;
+    filter: blur(70px);
+    opacity:0.5;
+    z-index:0;
+    pointer-events:none;
+  }
+  .blob1{ width:480px; height:480px; background:var(--coral); top:-140px; left:-120px; }
+  .blob2{ width:420px; height:420px; background:var(--lavender); top:200px; right:-160px; }
+  .blob3{ width:380px; height:380px; background:var(--mint); bottom:-160px; left:20%; }
+  html[data-theme="dark"] .blob{ opacity:0.28; }
+  html[data-theme="dark"] .frame-photo img,
+  html[data-theme="dark"] .modal-photo img{ filter: brightness(0.88) saturate(1.05); }
+  html[data-theme="dark"] .frame-photo{ border-color: rgba(255,255,255,0.10); }
+
+  .app{ position:relative; z-index:1; max-width: 1180px; margin:0 auto; padding: 36px 24px 100px; }
+
+  header.top{
+    display:flex; align-items:center; justify-content:space-between;
+    margin-bottom: 40px;
+  }
+  .brand{
+    display:flex; align-items:baseline; gap:10px;
+  }
+  .brand .mark{
+    font-family:'Gowun Batang', serif;
+    font-size: 30px;
+    font-weight:700;
+    letter-spacing:-0.5px;
+  }
+  .brand .tag{
+    font-size:13px; color:var(--ink-soft); font-weight:500;
+  }
+  .crumbs{
+    display:flex; align-items:center; gap:8px;
+    font-size:14px; color:var(--ink-soft);
+  }
+  .crumbs .seg{
+    cursor:pointer; padding:6px 12px; border-radius:20px;
+    transition: background .2s ease, color .2s ease;
+  }
+  .crumbs .seg:hover{ background: var(--glass-strong); color:var(--ink); }
+  .crumbs .seg.current{ color:var(--ink); font-weight:700; background:var(--glass-strong); }
+  .crumbs .sep{ opacity:0.5; }
+
+  .theme-toggle{
+    display:flex; align-items:center; gap:8px;
+    margin-left:14px;
+    background: var(--glass);
+    border: 1px solid var(--glass-border);
+    border-radius: 30px;
+    padding: 6px 6px;
+    cursor:pointer;
+    backdrop-filter: blur(12px);
+  }
+  .theme-toggle .knob{
+    width:26px; height:26px; border-radius:50%;
+    background: var(--ink);
+    color: var(--bg);
+    display:flex; align-items:center; justify-content:center;
+    font-size:13px;
+    transition: transform .25s ease, background .25s ease;
+  }
+  html[data-theme="dark"] .theme-toggle .knob{ transform: translateX(0); }
+
+  /* ---- Hero (home only) ---- */
+  .hero{
+    margin-bottom: 44px;
+  }
+  .hero h1{
+    font-family:'Gowun Batang', serif;
+    font-size: clamp(28px, 4.4vw, 44px);
+    line-height:1.35;
+    font-weight:700;
+    max-width: 680px;
+  }
+  .hero h1 .accent{ color: var(--coral); }
+  .hero p{
+    margin-top:14px;
+    color: var(--ink-soft);
+    font-size:15px;
+    max-width: 520px;
+  }
+
+  /* ---- Grids ---- */
+  .grid{
+    display:grid;
+    gap: 22px;
+  }
+  .grid.categories{ grid-template-columns: repeat(3, 1fr); }
+  .grid.subcats{ grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+  .grid.gifts{ grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+
+  /* ---- Glass card base ---- */
+  .glass{
+    background: var(--glass);
+    border: 1px solid var(--glass-border);
+    backdrop-filter: blur(18px) saturate(160%);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+  }
+
+  /* ---- Main category card ---- */
+  .cat-card{
+    position:relative;
+    padding: 30px 26px;
+    cursor:pointer;
+    overflow:hidden;
+    transition: transform .28s ease, box-shadow .28s ease;
+    min-height: 200px;
+    display:flex; flex-direction:column; justify-content:flex-end;
+  }
+  .cat-card:hover{ transform: translateY(-6px); box-shadow: 0 16px 40px rgba(80,70,100,0.16); }
+  .cat-card .ribbon{
+    position:absolute; top:0; right:0;
+    width:64px; height:64px;
+    background: linear-gradient(135deg, transparent 50%, var(--c1) 50%);
+  }
+  .cat-card .icon{ font-size:38px; margin-bottom:14px; }
+  .cat-card h3{ font-family:'Gowun Batang', serif; font-size:22px; margin-bottom:6px; }
+  .cat-card p{ font-size:13px; color: var(--ink-soft); }
+  .cat-card .count{
+    position:absolute; top:18px; left:20px;
+    font-size:12px; font-weight:700; color: var(--c1);
+    background: rgba(255,255,255,0.7);
+    padding:4px 10px; border-radius:20px;
+  }
+
+  /* ---- Subcategory card ---- */
+  .sub-card{
+    padding: 24px 20px;
+    cursor:pointer;
+    text-align:center;
+    transition: transform .22s ease, box-shadow .22s ease;
+  }
+  .sub-card:hover{ transform: translateY(-5px); box-shadow: 0 14px 32px rgba(80,70,100,0.14); }
+  .sub-card .emoji{ font-size:32px; display:block; margin-bottom:10px; }
+  .sub-card h4{ font-size:16px; font-weight:700; }
+  .sub-card .desc{ font-size:12px; color:var(--ink-soft); margin-top:4px; }
+
+  /* ---- Gift frame card ---- */
+  .frame-card{
+    padding: 14px 14px 18px;
+    cursor:pointer;
+    transition: transform .25s ease, box-shadow .25s ease;
+  }
+  .frame-card:hover{ transform: translateY(-6px) rotate(-0.4deg); box-shadow: 0 16px 36px rgba(80,70,100,0.16); }
+  .frame-photo{
+    position:relative;
+    border-radius: 14px;
+    overflow:hidden;
+    border: 8px solid #ffffffcc;
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,0.05), 0 4px 14px rgba(0,0,0,0.08);
+    aspect-ratio: 4/3;
+    background: #eee;
+  }
+  .frame-photo img{ width:100%; height:100%; object-fit:cover; display:block; }
+  .frame-tag{
+    position:absolute; top:8px; left:8px;
+    background: var(--gold); color:#3a2c05;
+    font-size:11px; font-weight:800; padding:3px 9px; border-radius:20px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+  }
+  .frame-info{ padding: 12px 6px 2px; }
+  .frame-info h4{ font-size:15px; font-weight:700; margin-bottom:4px; }
+  .frame-info .price{ font-size:13px; color: var(--coral); font-weight:700; }
+
+  /* ---- Empty / back button ---- */
+  .backbtn{
+    display:inline-flex; align-items:center; gap:6px;
+    font-size:13px; font-weight:600; color: var(--ink-soft);
+    cursor:pointer; margin-bottom:18px; padding:8px 14px;
+    border-radius:20px; background: var(--glass);
+    border:1px solid var(--glass-border);
+    transition: color .2s ease, transform .2s ease;
+  }
+  .backbtn:hover{ color: var(--ink); transform: translateX(-3px); }
+
+  .section-title{
+    font-family:'Gowun Batang', serif;
+    font-size: 24px;
+    margin-bottom: 22px;
+  }
+
+  /* ---- Modal ---- */
+  .modal-overlay{
+    position:fixed; inset:0; background: rgba(40,35,50,0.35);
+    backdrop-filter: blur(6px);
+    display:flex; align-items:center; justify-content:center;
+    z-index: 50; padding: 24px;
+    opacity:0; pointer-events:none;
+    transition: opacity .25s ease;
+  }
+  .modal-overlay.open{ opacity:1; pointer-events:auto; }
+  .modal{
+    background: var(--glass-strong);
+    backdrop-filter: blur(24px) saturate(180%);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    border: 1px solid var(--glass-border);
+    border-radius: 26px;
+    max-width: 560px; width:100%;
+    max-height: 88vh; overflow-y:auto;
+    box-shadow: 0 30px 70px rgba(40,30,60,0.28);
+    transform: scale(0.94) translateY(10px);
+    transition: transform .25s ease;
+  }
+  .modal-overlay.open .modal{ transform: scale(1) translateY(0); }
+  .modal-photo{ position:relative; }
+  .modal-photo img{ width:100%; aspect-ratio: 16/10; object-fit:cover; display:block; border-radius: 26px 26px 0 0; }
+  .modal-close{
+    position:absolute; top:14px; right:14px;
+    width:34px; height:34px; border-radius:50%;
+    background: rgba(255,255,255,0.85); border:none;
+    font-size:18px; cursor:pointer; display:flex; align-items:center; justify-content:center;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.15);
+  }
+  .modal-body{ padding: 26px 28px 30px; }
+  .modal-body .tag{
+    display:inline-block; font-size:12px; font-weight:800; color:#3a2c05;
+    background: var(--gold); padding:3px 10px; border-radius:20px; margin-bottom:10px;
+  }
+  .modal-body h2{ font-family:'Gowun Batang', serif; font-size:24px; margin-bottom:8px; }
+  .modal-body .price{ font-size:16px; font-weight:700; color: var(--coral); margin-bottom:16px; }
+  .modal-body .desc{ font-size:14.5px; line-height:1.7; color: var(--ink); margin-bottom:22px; }
+  .buy-btn{
+    display:inline-flex; align-items:center; gap:8px;
+    background: var(--ink); color:#fff; font-weight:700; font-size:14px;
+    padding: 13px 24px; border-radius: 30px; text-decoration:none;
+    box-shadow: 0 8px 20px rgba(38,36,43,0.25);
+    transition: transform .2s ease, box-shadow .2s ease;
+  }
+  .buy-btn:hover{ transform: translateY(-2px); box-shadow: 0 12px 26px rgba(38,36,43,0.32); }
+
+  footer{
+    text-align:center; color:var(--ink-soft); font-size:12px; margin-top:60px;
+  }
+
+  @media (max-width: 720px){
+    .grid.categories{ grid-template-columns: 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce){
+    *{ transition:none !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="blob blob1"></div>
+<div class="blob blob2"></div>
+<div class="blob blob3"></div>
+
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <span class="mark">마음카드</span>
+      <span class="tag">관계별 선물 추천</span>
+    </div>
+    <div style="display:flex; align-items:center;">
+      <nav class="crumbs" id="crumbs"></nav>
+      <div class="theme-toggle" id="themeToggle" role="button" aria-label="다크 모드 전환">
+        <span class="knob" id="themeKnob">🌙</span>
+      </div>
+    </div>
+  </header>
+
+  <main id="main"></main>
+
+  <footer>마음카드 — 이미지는 예시이며 실제 상품과 다를 수 있어요. 가격대는 참고용입니다.</footer>
+</div>
+
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal" id="modalContent"></div>
+</div>
+
+<script>
+/* ---------------- DATA ---------------- */
+const CATS = {
+  family: {
+    label:"가족관계", icon:"👨‍👩‍👧‍👦", color:"#ff8a65",
+    desc:"평소 표현 못한 마음, 선물로 전해보세요",
+    subs: {
+      dad:{ label:"아빠", emoji:"🧔", desc:"든든한 우리 아빠",
+        gifts:[
+          {name:"프리미엄 안마의자 쿠션", price:"5~8만원", img:"massage-cushion", desc:"오래 앉아 계시는 아빠를 위한 등·허리 전용 온열 안마 쿠션이에요. 차량과 사무실 의자 어디에나 부착할 수 있어 활용도가 높습니다."},
+          {name:"가죽 카드지갑", price:"7~12만원", img:"leather-wallet", desc:"매일 사용하는 지갑을 고급 가죽 소재로 바꿔드려요. 심플한 디자인이라 정장, 캐주얼 어디에도 잘 어울립니다."},
+          {name:"핸드드립 커피 세트", price:"4~6만원", img:"coffee-drip-set", desc:"아침마다 커피 내리는 걸 좋아하시는 아빠를 위한 드리퍼와 원두 구성 세트입니다."},
+          {name:"등산 스틱+장갑 세트", price:"3~5만원", img:"hiking-poles", desc:"주말 등산이 취미이신 아빠를 위한 경량 알루미늄 스틱과 방한 장갑 세트예요."}
+        ]},
+      mom:{ label:"엄마", emoji:"👩", desc:"세상에서 제일 소중한 우리 엄마",
+        gifts:[
+          {name:"실크 스카프", price:"6~10만원", img:"silk-scarf", desc:"은은한 광택의 실크 소재로, 어떤 옷차림에도 포인트를 더해주는 스카프입니다."},
+          {name:"수면 마사지기", price:"5~9만원", img:"neck-massager", desc:"목과 어깨 피로를 풀어주는 저주파 마사지기로, 집에서 편하게 사용하실 수 있어요."},
+          {name:"핸드크림 선물세트", price:"3~5만원", img:"hand-cream-set", desc:"향과 보습력이 좋은 프리미엄 핸드크림 3종 세트, 패키지도 고급스러워요."},
+          {name:"꽃다발+디퓨저 세트", price:"4~7만원", img:"flower-diffuser", desc:"싱그러운 생화 꽃다발과 은은한 향의 룸 디퓨저를 함께 구성했어요."}
+        ]},
+      brother:{ label:"형·오빠", emoji:"🧑", desc:"편하지만 든든한 존재",
+        gifts:[
+          {name:"블루투스 이어폰", price:"8~15만원", img:"bluetooth-earbuds", desc:"운동, 출퇴근 어디서든 활용 가능한 노이즈 캔슬링 무선 이어폰입니다."},
+          {name:"백팩", price:"7~12만원", img:"backpack", desc:"노트북 수납이 가능한 심플한 디자인의 데일리 백팩이에요."},
+          {name:"위스키 세트", price:"6~10만원", img:"whiskey-set", desc:"둘이 나눠 마시기 좋은 미니어처 위스키 3종 세트입니다."},
+          {name:"기계식 키보드", price:"9~14만원", img:"mechanical-keyboard", desc:"게임과 작업 모두에 어울리는 저소음 기계식 키보드예요."}
+        ]},
+      sister:{ label:"누나·언니", emoji:"👩‍🦰", desc:"의지가 되는 든든한 존재",
+        gifts:[
+          {name:"미니 파우치 세트", price:"3~5만원", img:"mini-pouch-set", desc:"화장품, 소지품 정리에 좋은 3종 파우치 세트예요."},
+          {name:"아로마 캔들", price:"3~4만원", img:"aroma-candle", desc:"은은한 향으로 힐링되는 소이 캔들 세트입니다."},
+          {name:"텀블러", price:"3~6만원", img:"tumbler", desc:"보온·보냉이 우수한 데일리 텀블러예요."},
+          {name:"실내 슬리퍼", price:"2~4만원", img:"indoor-slippers", desc:"푹신한 쿠션감의 홈웨어 슬리퍼입니다."}
+        ]},
+      grandpa:{ label:"할아버지", emoji:"👴", desc:"지혜와 사랑을 주신 분",
+        gifts:[
+          {name:"돋보기 독서등", price:"3~5만원", img:"reading-light-magnifier", desc:"신문·책을 편하게 읽으실 수 있는 확대경 겸용 LED 독서등이에요."},
+          {name:"보온 조끼", price:"4~7만원", img:"warm-vest", desc:"가볍고 따뜻한 경량 패딩 조끼로 사계절 활용 가능해요."},
+          {name:"전통차 세트", price:"3~5만원", img:"traditional-tea-set", desc:"국화차, 결명자차 등으로 구성된 건강 전통차 세트입니다."},
+          {name:"등산 모자", price:"2~3만원", img:"hiking-hat", desc:"자외선 차단 기능이 있는 가벼운 등산용 모자예요."}
+        ]},
+      grandma:{ label:"할머니", emoji:"👵", desc:"따뜻한 품을 내어주신 분",
+        gifts:[
+          {name:"목도리+장갑 세트", price:"3~5만원", img:"scarf-gloves-set", desc:"부드러운 촉감의 겨울 방한 세트예요."},
+          {name:"홍삼 스틱", price:"5~8만원", img:"red-ginseng-sticks", desc:"휴대가 간편한 스틱형 홍삼으로 건강을 챙겨드릴 수 있어요."},
+          {name:"꽃무늬 카디건", price:"4~7만원", img:"floral-cardigan", desc:"가볍게 걸치기 좋은 봄가을용 카디건입니다."},
+          {name:"안마기(휴대용)", price:"3~5만원", img:"portable-massager", desc:"손목, 다리 등에 사용하기 편한 휴대용 안마기예요."}
+        ]}
+    }
+  },
+  friend:{
+    label:"친구관계", icon:"🧑‍🤝‍🧑", color:"#8b8fe8",
+    desc:"오래 함께한, 혹은 새롭게 가까워진 사이",
+    subs:{
+      bestie:{ label:"베스트프렌드", emoji:"💛", desc:"가장 편하고 소중한 친구",
+        gifts:[
+          {name:"커플 텀블러 세트", price:"4~6만원", img:"couple-tumbler", desc:"우정을 기념할 수 있는 2인용 텀블러 세트예요."},
+          {name:"폴라로이드 카메라", price:"9~13만원", img:"polaroid-camera", desc:"함께한 순간을 바로 인화할 수 있는 즉석카메라입니다."},
+          {name:"향수 미니어처 세트", price:"5~8만원", img:"perfume-set", desc:"다양한 향을 즐길 수 있는 미니 향수 3종 세트예요."},
+          {name:"손글씨 캘리그라피 액자", price:"3~5만원", img:"calligraphy-frame", desc:"둘만의 문구를 새긴 감성 캘리그라피 액자입니다."}
+        ]},
+      guyfriend:{ label:"남사친", emoji:"🙋‍♂️", desc:"편하게 지내는 남자 사람 친구",
+        gifts:[
+          {name:"스포츠 손목밴드", price:"2~4만원", img:"sports-wristband", desc:"운동할 때 유용한 흡한속건 손목밴드 세트예요."},
+          {name:"보조배터리", price:"3~5만원", img:"power-bank", desc:"고속충전 지원되는 휴대용 보조배터리입니다."},
+          {name:"게이밍 마우스패드", price:"2~4만원", img:"gaming-mousepad", desc:"넓은 사이즈의 게이밍용 마우스패드예요."},
+          {name:"수제 맥주 세트", price:"3~5만원", img:"craft-beer-set", desc:"다양한 맛을 즐길 수 있는 수제 맥주 4종 세트입니다."}
+        ]},
+      girlfriend:{ label:"여사친", emoji:"🙋‍♀️", desc:"편하게 지내는 여자 사람 친구",
+        gifts:[
+          {name:"핸드메이드 비누 세트", price:"2~4만원", img:"handmade-soap-set", desc:"천연 재료로 만든 향긋한 수제 비누 세트예요."},
+          {name:"미니 화장품 파우치", price:"2~3만원", img:"cosmetic-pouch", desc:"휴대하기 좋은 사이즈의 화장품 파우치입니다."},
+          {name:"디퓨저", price:"3~5만원", img:"room-diffuser", desc:"방 분위기를 바꿔주는 섬유향 디퓨저예요."},
+          {name:"헤어 에센스", price:"2~4만원", img:"hair-essence", desc:"손상모를 케어해주는 헤어 에센스 세트입니다."}
+        ]},
+      acquaintance:{ label:"동창·지인", emoji:"🎓", desc:"가볍게 안부를 전하고 싶은 사이",
+        gifts:[
+          {name:"핸드드립 원두 세트", price:"2~4만원", img:"coffee-beans-set", desc:"부담 없이 나눌 수 있는 원두 선물세트예요."},
+          {name:"머그컵 세트", price:"2~3만원", img:"mug-set", desc:"디자인이 예쁜 데일리 머그컵 세트입니다."},
+          {name:"수제 쿠키 박스", price:"2~3만원", img:"cookie-box", desc:"부담 없는 가격의 정성 담긴 쿠키 선물이에요."},
+          {name:"미니 다육식물", price:"1~2만원", img:"succulent-plant", desc:"책상 위에 두기 좋은 작은 다육식물입니다."}
+        ]}
+    }
+  },
+  work:{
+    label:"직업관계", icon:"💼", color:"#4fc7b8",
+    desc:"적당한 예의와 마음을 함께 담아",
+    subs:{
+      boss:{ label:"직장 상사", emoji:"🧑‍💼", desc:"예의를 갖춘 감사 인사",
+        gifts:[
+          {name:"고급 만년필", price:"8~15만원", img:"fountain-pen", desc:"품격 있는 필기감의 만년필로 격식 있는 자리에 어울려요."},
+          {name:"프리미엄 다도 세트", price:"6~10만원", img:"tea-ceremony-set", desc:"고급스러운 티세트로 사무실에서도 활용하실 수 있어요."},
+          {name:"홍삼 선물세트", price:"7~12만원", img:"red-ginseng-gift", desc:"건강을 챙길 수 있는 정중한 느낌의 홍삼 선물이에요."},
+          {name:"네이밍 카드지갑", price:"6~9만원", img:"engraved-wallet", desc:"이니셜을 각인할 수 있는 고급 가죽 카드지갑입니다."}
+        ]},
+      colleague:{ label:"직장 동료", emoji:"🧑‍💻", desc:"함께 고생하는 동료에게",
+        gifts:[
+          {name:"디저트 세트", price:"2~4만원", img:"dessert-set", desc:"티타임에 나눠 먹기 좋은 디저트 선물세트예요."},
+          {name:"핸드워머", price:"1~2만원", img:"hand-warmer", desc:"사무실에서 유용하게 쓰는 충전식 핸드워머입니다."},
+          {name:"데스크 정리함", price:"2~3만원", img:"desk-organizer", desc:"책상을 깔끔하게 정리해주는 심플한 정리함이에요."},
+          {name:"드립백 커피", price:"1~3만원", img:"drip-bag-coffee", desc:"간편하게 즐기는 드립백 커피 선물세트입니다."}
+        ]},
+      junior:{ label:"후배", emoji:"🧑‍🎓", desc:"응원과 격려를 담아",
+        gifts:[
+          {name:"다이어리+펜 세트", price:"2~4만원", img:"diary-pen-set", desc:"업무나 학업에 활용할 수 있는 다이어리 세트예요."},
+          {name:"블루투스 스피커", price:"3~6만원", img:"bluetooth-speaker", desc:"휴대하기 좋은 미니 블루투스 스피커입니다."},
+          {name:"핸드크림", price:"1~2만원", img:"hand-cream", desc:"부담 없이 전할 수 있는 데일리 핸드크림이에요."},
+          {name:"영양갱 선물세트", price:"1~2만원", img:"yanggaeng-set", desc:"간식으로 나눠먹기 좋은 건강 디저트예요."}
+        ]},
+      partner:{ label:"거래처 파트너", emoji:"🤝", desc:"신뢰와 격식이 필요한 자리",
+        gifts:[
+          {name:"프리미엄 와인", price:"7~15만원", img:"premium-wine", desc:"격식 있는 자리에 어울리는 고급 와인이에요."},
+          {name:"명함지갑", price:"5~8만원", img:"business-card-holder", desc:"가죽 소재의 고급스러운 명함지갑입니다."},
+          {name:"프리미엄 과일 선물세트", price:"6~10만원", img:"fruit-gift-set", desc:"정갈하게 포장된 제철 과일 선물세트예요."},
+          {name:"오피스 플랜트", price:"3~5만원", img:"office-plant", desc:"사무 공간에 어울리는 관엽식물 화분입니다."}
+        ]}
+    }
+  }
+};
+
+/* ---------------- STATE & ROUTER ---------------- */
+let state = { view:"home", cat:null, sub:null };
+
+function imgUrl(seed){ return `https://picsum.photos/seed/${encodeURIComponent(seed)}/500/380`; }
+
+function render(){
+  renderCrumbs();
+  const main = document.getElementById('main');
+  if(state.view === "home") main.innerHTML = renderHome();
+  else if(state.view === "subs") main.innerHTML = renderSubs();
+  else if(state.view === "gifts") main.innerHTML = renderGifts();
+  attachHandlers();
+}
+
+function renderCrumbs(){
+  const c = document.getElementById('crumbs');
+  let html = `<span class="seg ${state.view==='home'?'current':''}" data-nav="home">홈</span>`;
+  if(state.cat){
+    html += `<span class="sep">/</span><span class="seg ${state.view==='subs'?'current':''}" data-nav="cat">${CATS[state.cat].label}</span>`;
+  }
+  if(state.sub){
+    html += `<span class="sep">/</span><span class="seg current" data-nav="sub">${CATS[state.cat].subs[state.sub].label}</span>`;
+  }
+  c.innerHTML = html;
+}
+
+function renderHome(){
+  let cards = Object.entries(CATS).map(([key, cat])=>`
+    <div class="glass cat-card" style="--c1:${cat.color}" data-cat="${key}">
+      <div class="ribbon"></div>
+      <div class="count">${Object.keys(cat.subs).length}개 대상</div>
+      <div class="icon">${cat.icon}</div>
+      <h3>${cat.label}</h3>
+      <p>${cat.desc}</p>
+    </div>
+  `).join('');
+  return `
+    <section class="hero">
+      <h1>어떤 <span class="accent">마음</span>을 전하고 싶으신가요?</h1>
+      <p>관계를 먼저 고르면, 그 사람에게 어울리는 선물을 보여드릴게요.</p>
+    </section>
+    <div class="grid categories">${cards}</div>
+  `;
+}
+
+function renderSubs(){
+  const cat = CATS[state.cat];
+  let cards = Object.entries(cat.subs).map(([key, sub])=>`
+    <div class="glass sub-card" data-sub="${key}">
+      <span class="emoji">${sub.emoji}</span>
+      <h4>${sub.label}</h4>
+      <div class="desc">${sub.desc}</div>
+    </div>
+  `).join('');
+  return `
+    <div class="backbtn" data-nav="home">← 전체 카테고리</div>
+    <h2 class="section-title">${cat.icon} ${cat.label} 중 누구에게 선물할까요?</h2>
+    <div class="grid subcats">${cards}</div>
+  `;
+}
+
+function renderGifts(){
+  const cat = CATS[state.cat];
+  const sub = cat.subs[state.sub];
+  let cards = sub.gifts.map((g, i)=>`
+    <div class="glass frame-card" data-gift="${i}">
+      <div class="frame-photo">
+        <span class="frame-tag">${sub.emoji} ${sub.label}</span>
+        <img src="${imgUrl(g.img)}" alt="${g.name}" loading="lazy">
+      </div>
+      <div class="frame-info">
+        <h4>${g.name}</h4>
+        <div class="price">${g.price}</div>
+      </div>
+    </div>
+  `).join('');
+  return `
+    <div class="backbtn" data-nav="cat">← ${cat.label}</div>
+    <h2 class="section-title">${sub.emoji} ${sub.label}에게 어울리는 선물</h2>
+    <div class="grid gifts">${cards}</div>
+  `;
+}
+
+function attachHandlers(){
+  document.querySelectorAll('[data-cat]').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      state.cat = el.dataset.cat; state.sub = null; state.view = "subs";
+      render();
+    });
+  });
+  document.querySelectorAll('[data-sub]').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      state.sub = el.dataset.sub; state.view = "gifts";
+      render();
+    });
+  });
+  document.querySelectorAll('[data-gift]').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      const g = CATS[state.cat].subs[state.sub].gifts[el.dataset.gift];
+      openModal(g);
+    });
+  });
+  document.querySelectorAll('[data-nav]').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      const nav = el.dataset.nav;
+      if(nav==="home"){ state.view="home"; state.cat=null; state.sub=null; }
+      else if(nav==="cat"){ state.view="subs"; state.sub=null; }
+      render();
+    });
+  });
+}
+
+function openModal(gift){
+  const overlay = document.getElementById('modalOverlay');
+  const sub = CATS[state.cat].subs[state.sub];
+  const query = encodeURIComponent(gift.name);
+  document.getElementById('modalContent').innerHTML = `
+    <div class="modal-photo">
+      <img src="${imgUrl(gift.img)}" alt="${gift.name}">
+      <button class="modal-close" id="modalCloseBtn" aria-label="닫기">✕</button>
+    </div>
+    <div class="modal-body">
+      <span class="tag">${sub.emoji} ${sub.label} 추천</span>
+      <h2>${gift.name}</h2>
+      <div class="price">${gift.price}</div>
+      <p class="desc">${gift.desc}</p>
+      <a class="buy-btn" href="https://search.shopping.naver.com/search/all?query=${query}" target="_blank" rel="noopener">
+        구매 페이지 보러가기 →
+      </a>
+    </div>
+  `;
+  overlay.classList.add('open');
+  document.getElementById('modalCloseBtn').addEventListener('click', closeModal);
+}
+function closeModal(){ document.getElementById('modalOverlay').classList.remove('open'); }
+document.getElementById('modalOverlay').addEventListener('click', (e)=>{
+  if(e.target.id === 'modalOverlay') closeModal();
+});
+document.addEventListener('keydown', (e)=>{ if(e.key==='Escape') closeModal(); });
+
+document.getElementById('themeToggle').addEventListener('click', ()=>{
+  const html = document.documentElement;
+  const isDark = html.getAttribute('data-theme') === 'dark';
+  html.setAttribute('data-theme', isDark ? 'light' : 'dark');
+  document.getElementById('themeKnob').textContent = isDark ? '🌙' : '☀️';
+});
+
+render();
+</script>
+</body>
+</html>
